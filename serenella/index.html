@@ -10,20 +10,22 @@ p.big{font-size:clamp(21px,5.5vw,28px);line-height:1.45}
 @keyframes bounce{0%,100%{transform:translateY(0) rotate(-2.5deg)}50%{transform:translateY(-22px) rotate(2.5deg)}}
 .gift.opening{animation:shake .9s ease both}
 @keyframes shake{0%{transform:scale(1)}20%{transform:scale(1.12) rotate(-7deg)}40%{transform:scale(1.05) rotate(7deg)}60%{transform:scale(1.22) rotate(-5deg)}80%{transform:scale(1.35) rotate(4deg)}100%{transform:scale(2.1);opacity:0}}
-.voucher{background:linear-gradient(140deg,#fffaf0,#ffe9b8 55%,#ffd98a);color:#4a2400;border:4px dashed #b8860b;outline:2px solid #fff3d6;outline-offset:-14px;border-radius:26px;padding:40px 26px;box-shadow:0 34px 70px rgba(0,0,0,.6)}
+.voucher{position:relative;background:linear-gradient(160deg,#0d5c2e 0%,#128a43 45%,#0a4d26 100%);color:#fff;border:5px solid #ffd700;border-radius:28px;padding:52px 26px 40px;box-shadow:0 34px 70px rgba(0,0,0,.65),inset 0 0 0 3px #a3122a,inset 0 0 60px rgba(0,0,0,.35);overflow:hidden}
+.voucher:before{content:"🔴🟡🟢🔵🟣🔴🟡🟢🔵🟣🔴🟡";position:absolute;top:10px;left:0;right:0;font-size:17px;letter-spacing:6px;text-shadow:0 0 12px #fff}
+.voucher:after{content:"🎄 ❄️ 🎅 ❄️ 🎄";position:absolute;bottom:12px;left:0;right:0;font-size:24px;letter-spacing:8px}
 .screen.on .voucher{animation:zoom 1.15s cubic-bezier(.2,1.35,.3,1) both}
 @keyframes zoom{from{transform:scale(.08) translateY(160px) rotate(-6deg);opacity:0}to{transform:scale(1) translateY(0) rotate(0);opacity:1}}
-.small{letter-spacing:4px;text-transform:uppercase;font-size:14px;color:#8a5a00}
+.small{letter-spacing:4px;text-transform:uppercase;font-size:15px;color:#ffe27a;font-weight:bold;text-shadow:0 2px 8px rgba(0,0,0,.5)}
 .voucher h2{font-size:clamp(36px,9vw,56px);margin:12px 0 4px}
 .tattoo{font-size:54px;margin:6px 0}
-.amount{font-size:clamp(64px,18vw,104px);font-weight:bold;color:#a3122a;line-height:1;margin:10px 0;text-shadow:2px 2px 0 #fff}
+.amount{display:inline-block;background:linear-gradient(180deg,#e01b3c,#a3122a);border:3px solid #ffd700;border-radius:999px;padding:10px 44px;font-size:clamp(58px,16vw,96px);font-weight:bold;color:#fff;line-height:1.1;margin:14px 0;box-shadow:0 14px 34px rgba(0,0,0,.5);text-shadow:2px 3px 0 rgba(0,0,0,.35)}
 .from{margin-top:20px;font-style:italic;font-size:19px;line-height:1.5}
 canvas{position:fixed;inset:0;pointer-events:none;z-index:5}
 .stars{font-size:26px;letter-spacing:10px}
 </style></head><body><canvas id="c"></canvas>
 <main class="screen on" id="s1"><div class="stars">✨🎄✨</div><h1>Ciao Serenella!</h1><p class="big">Questo è il tuo<br>regalo di Natale 🎅</p><button class="btn" id="avanti">Clicca per andare avanti</button></main>
 <main class="screen" id="s2"><h1>Per te 🎁</h1><button class="gift" id="gift" aria-label="Apri il pacco regalo">🎁</button><p class="big">Tocca il pacco per aprirlo</p></main>
-<main class="screen" id="s3"><section class="voucher"><div class="small">✦ Buono regalo ✦</div><h2>Serenella</h2><div class="tattoo">🖋️</div><p class="big" style="margin:0">Vale per un tatuaggio</p><div class="amount">100 €</div><p>Da usare quando vuoi, dove vuoi.</p><p class="from">Con amore, Michele ❤️<br>Buon Natale!</p></section></main>
+<main class="screen" id="s3"><section class="voucher"><div class="small">🎁 Buono regalo di Natale 🎁</div><h2>Serenella</h2><div class="tattoo">🎨🖋️✨</div><p class="big" style="margin:0">Vale per un tatuaggio</p><div class="amount">100 €</div><p style="font-size:20px">⭐ Da usare quando vuoi, dove vuoi ⭐</p><p class="from">Con amore, Michele ❤️<br>Buon Natale!</p></section></main>
 <script>
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');let W,H,parts=[],running=false;
 function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight}addEventListener('resize',rs);rs();
