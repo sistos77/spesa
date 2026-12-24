@@ -133,7 +133,7 @@ document.getElementById('prod-add').onclick=()=>{
   const v=parseFloat(document.getElementById('prod-amt').value.replace(',','.'));
   if(!(v>0)){alert('Scrivi la spesa totale, es. 10');return}
   db.products.expenses.push({amount:+v.toFixed(2),note:document.getElementById('prod-note').value.trim(),date:new Date().toISOString()});
-  save();render();
+  document.getElementById('prod-amt').value='';document.getElementById('prod-note').value='';save();render();
 };
 function add(i,amount){db.people[i].payments.push({amount:+amount.toFixed(2),date:new Date().toISOString()});save();render()}
 document.getElementById('start').onchange=e=>{if(e.target.value){db.start=e.target.value;save();render()}};
