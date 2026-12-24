@@ -80,9 +80,17 @@ input[type=date]{display:block;width:100%;max-width:100%;min-width:0;box-sizing:
 <label>Per chi</label><select id="rec-who" style="width:100%;padding:14px;font-size:18px;border-radius:12px;border:1px solid #334155;background:#0e1620;color:#e5edf5;margin-bottom:10px"><option value="">Tutti e 5</option></select>
 <label>Dal</label><input type="date" id="rec-from">
 <label style="margin-top:10px">Al</label><input type="date" id="rec-to">
-<label style="margin-top:12px">✍️ La tua firma (disegnala col dito, finisce da sola sulle ricevute)</label>
-<canvas id="sig-pad" width="640" height="190" style="width:100%;background:#fff;border-radius:12px;touch-action:none"></canvas>
-<div class="quick"><button id="sig-save">💾 Salva firma</button><button id="sig-clear" style="border-color:#f87171;color:#f87171;background:#1a0d0d;box-shadow:none">Cancella</button></div>
+<label style="margin-top:12px">✍️ La tua firma sulle ricevute</label>
+<img id="sig-preview" style="display:none;width:100%;max-height:90px;object-fit:contain;background:#fff;border-radius:12px;margin-bottom:8px">
+<div class="quick"><button id="sig-open">✍️ Firma a tutto schermo</button><button id="sig-clear" style="border-color:#f87171;color:#f87171;background:#1a0d0d;box-shadow:none">Cancella</button></div>
+<div id="sig-full" style="display:none;position:fixed;inset:0;background:#fff;z-index:99;flex-direction:column">
+<div style="padding:12px 16px;color:#111;font-size:17px;font-weight:700;text-align:center">📱 Gira il telefono in orizzontale e firma col dito</div>
+<canvas id="sig-big" style="flex:1;width:100%;touch-action:none"></canvas>
+<div style="display:flex;gap:10px;padding:14px">
+<button id="sig-retry" style="flex:1;padding:18px;font-size:18px;font-weight:800;border-radius:14px;border:2px solid #999;background:#fff;color:#111">↺ Riprova</button>
+<button id="sig-done" style="flex:2;padding:18px;font-size:19px;font-weight:800;border-radius:14px;border:0;background:#ccff00;color:#111">💾 Salva firma per sempre</button>
+<button id="sig-close" style="flex:1;padding:18px;font-size:18px;font-weight:800;border-radius:14px;border:0;background:#222;color:#fff">✕</button>
+</div></div>
 <div class="quick"><button id="rec-print" style="background:#ccff00;color:#111;box-shadow:0 0 14px rgba(204,255,0,.5)">👀 Anteprima foglio A4 / stampa</button></div>
 </div>
 <div class="tools">
@@ -199,24 +207,44 @@ document.getElementById('file').onchange=e=>{
   f.text().then(t=>{const d=JSON.parse(t);if(d&&d.people){db=d;save();render();alert('Backup ripristinato ✅')}else alert('File non valido')}).catch(()=>alert('File non valido'));
 };
 
-// Firma disegnata
+// Firma disegnata a tutto schermo (orizzontale, tratto largo)
 (function(){
-  const c=document.getElementById('sig-pad'),x=c.getContext('2d');
-  x.lineWidth=4;x.lineCap='round';x.strokeStyle='#111';
-  const saved=localStorage.getItem('scale-firma');
-  if(saved){const im=new Image();im.onload=()=>x.drawImage(im,0,0,c.width,c.height);im.src=saved}
+  const full=document.getElementById('sig-full'),c=document.getElementById('sig-big'),x=c.getContext('2d');
+  const prev=document.getElementById('sig-preview');
+  function showPrev(){const v=localStorage.getItem('scale-firma');prev.style.display=v?'block':'none';if(v)prev.src=v}
+  showPrev();
+  function size(){const r=c.getBoundingClientRect();c.width=Math.max(600,r.width*2);c.height=Math.max(300,r.height*2);
+    x.lineWidth=10;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#111';}
+  document.getElementById('sig-open').onclick=async()=>{
+    full.style.display='flex';
+    try{await full.requestFullscreen()}catch(e){}
+    try{await screen.orientation.lock('landscape')}catch(e){}
+    size();
+    const saved=localStorage.getItem('scale-firma');
+    if(saved){const im=new Image();im.onload=()=>{const w=Math.min(c.width*0.8,im.width*2),h=w*im.height/im.width;x.drawImage(im,(c.width-w)/2,(c.height-h)/2,w,h)};im.src=saved}
+  };
   let drawing=false,last=null;
   const pos=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
-  c.addEventListener('pointerdown',e=>{drawing=true;last=pos(e);c.setPointerCapture(e.pointerId)});
+  c.addEventListener('pointerdown',e=>{drawing=true;last=pos(e);c.setPointerCapture(e.pointerId);
+    x.beginPath();x.arc(last[0],last[1],5,0,7);x.fillStyle='#111';x.fill()});
   c.addEventListener('pointermove',e=>{if(!drawing)return;const p=pos(e);x.beginPath();x.moveTo(last[0],last[1]);x.lineTo(p[0],p[1]);x.stroke();last=p});
   c.addEventListener('pointerup',()=>drawing=false);
-  document.getElementById('sig-save').onclick=()=>{
-    // ritaglia trasparente -> salva su fondo bianco
-    const t=document.createElement('canvas');t.width=c.width;t.height=c.height;const tx=t.getContext('2d');
-    tx.fillStyle='#fff';tx.fillRect(0,0,t.width,t.height);tx.drawImage(c,0,0);
-    localStorage.setItem('scale-firma',t.toDataURL('image/png'));alert('Firma salvata ✅ Da ora compare sulle ricevute.');
+  window.addEventListener('resize',()=>{if(full.style.display==='flex'&&!drawing){const keep=c.toDataURL();size();const im=new Image();im.onload=()=>x.drawImage(im,0,0,c.width,c.height);im.src=keep}});
+  document.getElementById('sig-retry').onclick=()=>x.clearRect(0,0,c.width,c.height);
+  function close(){full.style.display='none';try{screen.orientation.unlock()}catch(e){} if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
+  document.getElementById('sig-close').onclick=close;
+  document.getElementById('sig-done').onclick=()=>{
+    // ritaglia attorno all'inchiostro
+    const d=x.getImageData(0,0,c.width,c.height).data;let minX=c.width,minY=c.height,maxX=0,maxY=0,found=false;
+    for(let yy=0;yy<c.height;yy+=3)for(let xx=0;xx<c.width;xx+=3){if(d[(yy*c.width+xx)*4+3]>10){found=true;if(xx<minX)minX=xx;if(xx>maxX)maxX=xx;if(yy<minY)minY=yy;if(yy>maxY)maxY=yy}}
+    if(!found){alert('Prima disegna la firma');return}
+    const pad=24;minX=Math.max(0,minX-pad);minY=Math.max(0,minY-pad);maxX=Math.min(c.width,maxX+pad);maxY=Math.min(c.height,maxY+pad);
+    const t=document.createElement('canvas');t.width=maxX-minX;t.height=maxY-minY;const tx=t.getContext('2d');
+    tx.fillStyle='#fff';tx.fillRect(0,0,t.width,t.height);tx.drawImage(c,minX,minY,t.width,t.height,0,0,t.width,t.height);
+    localStorage.setItem('scale-firma',t.toDataURL('image/png'));showPrev();close();
+    alert('Firma salvata per sempre ✅ Compare da sola su ogni ricevuta.');
   };
-  document.getElementById('sig-clear').onclick=()=>{if(confirm('Cancello la firma salvata?')){x.clearRect(0,0,c.width,c.height);localStorage.removeItem('scale-firma')}};
+  document.getElementById('sig-clear').onclick=()=>{if(confirm('Cancello la firma salvata?')){localStorage.removeItem('scale-firma');showPrev()}};
 })();
 // Ricevute
 (function(){
