@@ -287,7 +287,7 @@ window.sendImg=async()=>{
   body.forEach((l,i)=>{x.font=l.startsWith('Totale ricevuto')?'bold 34px Georgia':(l.startsWith('mer ')?'bold 30px Georgia':'30px Georgia');x.fillText(l,48,160+i*42)});
   const sig=localStorage.getItem('scale-firma');
   x.fillText('Firma',505,160+body.length*42-26);
-  if(sig){await new Promise(r=>{const im=new Image();im.onload=()=>{x.drawImage(im,620,160+body.length*42-104,320,96);r()};im.onerror=r;im.src=sig})}
+  if(sig){await new Promise(r=>{const im=new Image();im.onload=()=>{let h=96,w=h*im.width/im.height;if(w>330){w=330;h=w*im.height/im.width}x.drawImage(im,620,160+body.length*42-8-h,w,h);r()};im.onerror=r;im.src=sig})}
   c.toBlob(async b=>{
     const f=new File([b],'ricevuta-'+d.name.toLowerCase()+'.png',{type:'image/png'});
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Ricevuta pulizia scale — '+d.name});return}catch(e){if(e.name==='AbortError')return}}
