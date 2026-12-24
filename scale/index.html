@@ -39,7 +39,7 @@ input[type=date]{width:100%;padding:14px;font-size:18px;border-radius:12px;borde
 @media print{
  body{background:#fff;color:#000;padding:0;margin:0}
  body>*{display:none!important}
- .rec-bar{display:none!important}
+ .rec-bar,.wa{display:none!important}
  #receipts{display:block!important;position:static;overflow:visible;padding:0}
  .receipt{border:2px dashed #666;border-radius:8px;padding:10px 16px;margin:0;height:calc((297mm - 16mm) / 5);box-sizing:border-box;page-break-inside:avoid;overflow:hidden;font-family:Georgia,serif;color:#000}
  .receipt h2{margin:0 0 3px;font-size:19px}
@@ -62,8 +62,9 @@ input[type=date]{width:100%;padding:14px;font-size:18px;border-radius:12px;borde
 <div class="total" id="prod-total"></div>
 <div id="prod-list"></div>
 <h1 style="margin-top:26px">🧾 Ricevute da stampare</h1>
-<p class="sub">Scegli il periodo: viene creato un foglio A4 con le 5 ricevute, una per condomino, da tagliare sulle linee tratteggiate. Su ogni ricevuta c'è quanto ha dato nel periodo e che mercoledì copre.</p>
+<p class="sub">Scegli il periodo e se farle per tutti o per un solo condomino. In stampa: foglio A4 con 5 strisce da tagliare sulle linee tratteggiate. Nell'anteprima ogni ricevuta ha anche il pulsante per mandarla su WhatsApp.</p>
 <div class="card">
+<label>Per chi</label><select id="rec-who" style="width:100%;padding:14px;font-size:18px;border-radius:12px;border:1px solid #334155;background:#0e1620;color:#e5edf5;margin-bottom:10px"><option value="">Tutti e 5</option></select>
 <label>Dal</label><input type="date" id="rec-from">
 <label style="margin-top:10px">Al</label><input type="date" id="rec-to">
 <div class="quick"><button id="rec-print" style="background:#ccff00;color:#111;box-shadow:0 0 14px rgba(204,255,0,.5)">🖨️ Crea foglio ricevute e stampa</button></div>
@@ -185,14 +186,19 @@ document.getElementById('file').onchange=e=>{
   document.getElementById('rec-from').value=iso(first);
   document.getElementById('rec-to').value=iso(last);
 })();
+function fillWho(){const sel=document.getElementById('rec-who');const cur=sel.value;sel.innerHTML='<option value="">Tutti e 5</option>'+db.people.map((p,i)=>`<option value="${i}">Solo ${p.name}</option>`).join('');sel.value=cur}
+fillWho();document.getElementById('rec-who').onfocus=fillWho;
+window.sendWa=i=>{window.open('https://wa.me/?text='+encodeURIComponent(window._recTexts[i]),'_blank')};
 document.getElementById('rec-print').onclick=()=>{
   const from=document.getElementById('rec-from').value, to=document.getElementById('rec-to').value;
   if(!from||!to){alert('Scegli il periodo');return}
   const weds=wednesdays();
   const inPeriod=x=>{const d=x.date.slice(0,10);return d>=from&&d<=to};
   const before=x=>x.date.slice(0,10)<from;
-  let html='';
-  db.people.forEach(p=>{
+  let html='';window._recTexts=[];
+  const who=document.getElementById('rec-who').value;
+  const list=who===''?db.people:[db.people[+who]];
+  list.forEach(p=>{
     const paidBefore=p.payments.filter(before).reduce((s,x)=>s+x.amount,0);
     const periodPays=p.payments.filter(inPeriod);
     const paidPeriod=periodPays.reduce((s,x)=>s+x.amount,0);
@@ -215,7 +221,9 @@ document.getElementById('rec-print').onclick=()=>{
       <p>Coperto in tutto fino a: <b>${coveredTotal>0?fmtDate(weds[coveredTotal-1]):'nessun mercoledì'}</b></p>
       ${prodTotal>0?`<p>🧴 Prodotti scale ricevuti nel periodo: <b>${fmt(prodTotal)}</b> (${prodPays.map(x=>new Date(x.date).toLocaleDateString('it-IT')+' '+fmt(x.amount)).join(' · ')})</p>`:''}
       <p style="margin-top:10px">Ricevuto da Michele Sestito — data ${new Date().toLocaleDateString('it-IT')} — firma ____________________</p>
+      <button class="wa" onclick="sendWa(${window._recTexts.length})" style="margin-top:10px;padding:14px 18px;font-size:17px;font-weight:800;border:0;border-radius:12px;background:#25d366;color:#063">💬 Manda a ${p.name} su WhatsApp</button>
     </div>`;
+    window._recTexts.push(`🧹 Ricevuta pulizia scale — ${p.name}\nPeriodo: ${new Date(from+'T12:00').toLocaleDateString('it-IT')} – ${new Date(to+'T12:00').toLocaleDateString('it-IT')}\n${periodPays.length?periodPays.map(x=>'• '+new Date(x.date).toLocaleDateString('it-IT')+' — ricevuti '+fmt(x.amount)).join('\n'):'• Nessun pagamento scale nel periodo'}\nTotale scale ricevuto nel periodo: ${fmt(paidPeriod)}\n${cover}\nCoperto in tutto fino a: ${coveredTotal>0?fmtDate(weds[coveredTotal-1]):'nessun mercoledì'}${prodTotal>0?'\n🧴 Prodotti scale ricevuti nel periodo: '+fmt(prodTotal):''}\nRicevuto da Michele Sestito — ${new Date().toLocaleDateString('it-IT')}`);
   });
   const box=document.getElementById('receipts');
   box.innerHTML='<div class="rec-bar"><button onclick="window.print()">🖨️ Stampa / salva PDF</button><button class="close" onclick="document.getElementById(\'receipts\').classList.remove(\'show\')">✕ Chiudi</button></div>'+html;
