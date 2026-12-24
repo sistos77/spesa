@@ -26,6 +26,16 @@ h1{font-size:28px;margin:4px 0 2px}.sub{color:#9fb3c8;margin:0 0 16px;font-size:
 label{font-size:14px;color:#9fb3c8;display:block;margin-bottom:6px}
 input[type=date]{width:100%;padding:14px;font-size:18px;border-radius:12px;border:1px solid #33475e;background:#0e1620;color:#fff}
 .total{font-size:19px;font-weight:800;text-align:center;padding:14px;background:#12261a;border:1px solid #1f4d33;border-radius:16px;margin-bottom:14px}
+#receipts{display:none}
+@media print{
+ body{background:#fff;color:#000;padding:0}
+ body>*{display:none!important}
+ #receipts{display:block!important}
+ .receipt{border:2px dashed #666;border-radius:10px;padding:14px 18px;margin:0 0 12px;page-break-inside:avoid;font-family:Georgia,serif;color:#000}
+ .receipt h2{margin:0 0 4px;font-size:20px}
+ .receipt p{margin:3px 0;font-size:15px}
+ .receipt .tot{font-size:19px;font-weight:bold}
+}
 </style></head><body>
 <h1>🧹 Scale Condominio</h1>
 <p class="sub">3 € a testa per ogni mercoledì. Tocca un importo quando ti pagano: l'app segna da sola fino a dove è coperto ognuno, anche con pagamenti parziali o in più.</p>
@@ -41,6 +51,13 @@ input[type=date]{width:100%;padding:14px;font-size:18px;border-radius:12px;borde
 </div>
 <div class="total" id="prod-total"></div>
 <div id="prod-list"></div>
+<h1 style="margin-top:26px">🧾 Ricevute da stampare</h1>
+<p class="sub">Scegli il periodo: viene creato un foglio A4 con le 5 ricevute, una per condomino, da tagliare sulle linee tratteggiate. Su ogni ricevuta c'è quanto ha dato nel periodo e che mercoledì copre.</p>
+<div class="card">
+<label>Dal</label><input type="date" id="rec-from">
+<label style="margin-top:10px">Al</label><input type="date" id="rec-to">
+<div class="quick"><button id="rec-print" style="background:#facc15;color:#111">🖨️ Crea foglio ricevute e stampa</button></div>
+</div>
 <div class="tools">
 <button id="backup">💾 Backup</button>
 <button id="restore">📂 Ripristina</button>
@@ -52,9 +69,10 @@ let db=JSON.parse(localStorage.getItem(KEY)||'null');
 if(!db){ // primo mercoledì del mese corrente
   const now=new Date(); let d=new Date(now.getFullYear(),now.getMonth(),1);
   while(d.getDay()!==3)d.setDate(d.getDate()+1);
-  db={start:d.toISOString().slice(0,10),people:['Michele','Condomino 2','Condomino 3','Condomino 4','Condomino 5'].map(n=>({name:n,payments:[]}))};
+  db={start:'2027-01-06',v2:1,people:['Monica','Hajer','Manola','Serenella','Laura'].map(n=>({name:n,payments:[],productPayments:[]})),products:{expenses:[]}};
   save();
 }
+if(!db.v2){db.v2=1;db.start='2027-01-06';db.people=['Monica','Hajer','Manola','Serenella','Laura'].map(n=>({name:n,payments:[],productPayments:[]}));db.products={expenses:[]};save()}
 if(!db.products)db.products={expenses:[]};
 db.people.forEach(x=>{if(!x.productPayments)x.productPayments=[]});
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
@@ -147,5 +165,50 @@ document.getElementById('file').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   f.text().then(t=>{const d=JSON.parse(t);if(d&&d.people){db=d;save();render();alert('Backup ripristinato ✅')}else alert('File non valido')}).catch(()=>alert('File non valido'));
 };
+
+// Ricevute
+(function(){
+  const now=new Date();
+  const first=new Date(now.getFullYear(),now.getMonth(),1);
+  const last=new Date(now.getFullYear(),now.getMonth()+1,0);
+  const iso=d=>d.toISOString().slice(0,10);
+  document.getElementById('rec-from').value=iso(first);
+  document.getElementById('rec-to').value=iso(last);
+})();
+document.getElementById('rec-print').onclick=()=>{
+  const from=document.getElementById('rec-from').value, to=document.getElementById('rec-to').value;
+  if(!from||!to){alert('Scegli il periodo');return}
+  const weds=wednesdays();
+  const inPeriod=x=>{const d=x.date.slice(0,10);return d>=from&&d<=to};
+  const before=x=>x.date.slice(0,10)<from;
+  let html='';
+  db.people.forEach(p=>{
+    const paidBefore=p.payments.filter(before).reduce((s,x)=>s+x.amount,0);
+    const periodPays=p.payments.filter(inPeriod);
+    const paidPeriod=periodPays.reduce((s,x)=>s+x.amount,0);
+    const paidTotal=paidBefore+paidPeriod;
+    const coveredBefore=Math.floor(paidBefore/PRICE), coveredTotal=Math.floor(paidTotal/PRICE);
+    const rest=+(paidTotal-coveredTotal*PRICE).toFixed(2);
+    const prodPays=(p.productPayments||[]).filter(inPeriod);
+    const prodTotal=prodPays.reduce((s,x)=>s+x.amount,0);
+    let cover='';
+    if(coveredTotal>coveredBefore)cover=`Copre i mercoledì: ${weds.slice(coveredBefore,coveredTotal).map(fmtDate).join(' · ')}.`;
+    else if(paidPeriod>0)cover='Versamento parziale: non copre ancora un mercoledì intero.';
+    else cover='Nessun versamento scale in questo periodo.';
+    if(rest>0)cover+=` Restano ${fmt(rest)} già versati verso il mercoledì ${fmtDate(weds[coveredTotal])} (mancano ${fmt(PRICE-rest)}).`;
+    html+=`<div class="receipt">
+      <h2>🧹 Ricevuta pulizia scale — ${p.name}</h2>
+      <p>Periodo: ${new Date(from+'T12:00').toLocaleDateString('it-IT')} – ${new Date(to+'T12:00').toLocaleDateString('it-IT')}</p>
+      ${periodPays.length?periodPays.map(x=>`<p>• ${new Date(x.date).toLocaleDateString('it-IT')} — ricevuti ${fmt(x.amount)}</p>`).join(''):'<p>• Nessun pagamento scale nel periodo</p>'}
+      <p class="tot">Totale scale ricevuto nel periodo: ${fmt(paidPeriod)}</p>
+      <p>${cover}</p>
+      <p>Coperto in tutto fino a: <b>${coveredTotal>0?fmtDate(weds[coveredTotal-1]):'nessun mercoledì'}</b></p>
+      ${prodTotal>0?`<p>🧴 Prodotti scale ricevuti nel periodo: <b>${fmt(prodTotal)}</b> (${prodPays.map(x=>new Date(x.date).toLocaleDateString('it-IT')+' '+fmt(x.amount)).join(' · ')})</p>`:''}
+      <p style="margin-top:10px">Ricevuto da Michele Sestito — data ${new Date().toLocaleDateString('it-IT')} — firma ____________________</p>
+    </div>`;
+  });
+  document.getElementById('receipts').innerHTML=html;
+  setTimeout(()=>window.print(),100);
+};
 render();
-</script></body></html>
+</script><div id="receipts"></div></body></html>
