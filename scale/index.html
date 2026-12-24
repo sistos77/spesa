@@ -32,6 +32,15 @@ input[type=date]{width:100%;padding:14px;font-size:18px;border-radius:12px;borde
 <div class="card"><label>Primo mercoledì da cui partire (puoi cambiarlo)</label><input type="date" id="start"></div>
 <div class="total" id="total"></div>
 <div id="list"></div>
+<h1 style="margin-top:26px">🧴 Prodotti scale</h1>
+<p class="sub">Quando compri i prodotti, aggiungi la spesa: viene divisa in 5. Poi segna per ognuno quando ti paga la sua parte.</p>
+<div class="card">
+<label>Nuova spesa prodotti (totale)</label>
+<div class="custom"><input id="prod-amt" inputmode="decimal" placeholder="Es. 10"><input id="prod-note" placeholder="Nota, es. detersivo" style="flex:1.4"><button id="prod-add">Aggiungi</button></div>
+<div class="hist" id="prod-expenses"></div>
+</div>
+<div class="total" id="prod-total"></div>
+<div id="prod-list"></div>
 <div class="tools">
 <button id="backup">💾 Backup</button>
 <button id="restore">📂 Ripristina</button>
@@ -46,6 +55,8 @@ if(!db){ // primo mercoledì del mese corrente
   db={start:d.toISOString().slice(0,10),people:['Michele','Condomino 2','Condomino 3','Condomino 4','Condomino 5'].map(n=>({name:n,payments:[]}))};
   save();
 }
+if(!db.products)db.products={expenses:[]};
+db.people.forEach(x=>{if(!x.productPayments)x.productPayments=[]});
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
 const fmt=n=>n.toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const fmtDate=d=>d.toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
@@ -92,8 +103,38 @@ function render(){
     card.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const x=p.payments[+b.dataset.del];if(confirm(`Cancello il pagamento di ${fmt(x.amount)} di ${p.name}?`)){p.payments.splice(+b.dataset.del,1);save();render()}});
     list.appendChild(card);
   });
+  renderProducts();
   document.getElementById('total').textContent=`💰 Raccolti in tutto: ${fmt(collected)} · Dovuti a oggi: ${fmt(due*db.people.length)} (${elapsed} mercoledì × ${db.people.length} persone)`;
 }
+function renderProducts(){
+  const totalExp=db.products.expenses.reduce((s,x)=>s+x.amount,0);
+  const quota=totalExp/db.people.length;
+  let collectedP=0;
+  const pe=document.getElementById('prod-expenses');
+  pe.innerHTML=db.products.expenses.slice().reverse().map((x,j)=>`<div><span>${new Date(x.date).toLocaleDateString('it-IT')} — ${fmt(x.amount)}${x.note?' · '+x.note:''} (quota ${fmt(x.amount/db.people.length)} a testa)</span><button data-pexp="${db.products.expenses.length-1-j}">✕</button></div>`).join('')||'<div>Nessuna spesa prodotti</div>';
+  pe.querySelectorAll('[data-pexp]').forEach(b=>b.onclick=()=>{const x=db.products.expenses[+b.dataset.pexp];if(confirm(`Cancello la spesa prodotti di ${fmt(x.amount)}?`)){db.products.expenses.splice(+b.dataset.pexp,1);save();render()}});
+  const list=document.getElementById('prod-list');list.innerHTML='';
+  db.people.forEach((p,i)=>{
+    const paid=p.productPayments.reduce((s,x)=>s+x.amount,0);collectedP+=paid;
+    const bal=+(paid-quota).toFixed(2);
+    const card=document.createElement('div');card.className='card';
+    card.innerHTML=`<div class="name">${p.name}</div>
+    <div class="status ${bal>=0?'ok':'bad'}">${bal>=0?'✅ Prodotti a posto'+(bal>0?', anticipo '+fmt(bal):''):'🔴 Deve ancora '+fmt(-bal)+' per i prodotti'} <span style="color:#9fb3c8;font-weight:400">(pagati ${fmt(paid)} su quota ${fmt(quota)})</span></div>
+    <div class="custom"><input inputmode="decimal" placeholder="Importo pagato prodotti, es. 2"><button>Registra</button></div>
+    <div class="hist">${p.productPayments.slice().reverse().map((x,j)=>`<div><span>${new Date(x.date).toLocaleDateString('it-IT')} — ${fmt(x.amount)}</span><button data-pdel="${p.productPayments.length-1-j}">✕</button></div>`).join('')||'<div>Nessun pagamento prodotti</div>'}</div>`;
+    const inp=card.querySelector('input');
+    card.querySelector('button').onclick=()=>{const v=parseFloat(inp.value.replace(',','.'));if(v>0){p.productPayments.push({amount:+v.toFixed(2),date:new Date().toISOString()});save();render()}else alert('Scrivi un importo valido')};
+    card.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>{const x=p.productPayments[+b.dataset.pdel];if(confirm(`Cancello il pagamento prodotti di ${fmt(x.amount)} di ${p.name}?`)){p.productPayments.splice(+b.dataset.pdel,1);save();render()}});
+    list.appendChild(card);
+  });
+  document.getElementById('prod-total').textContent=`🧴 Spese prodotti in tutto: ${fmt(totalExp)} · Quota a testa: ${fmt(quota)} · Raccolti: ${fmt(collectedP)}`;
+}
+document.getElementById('prod-add').onclick=()=>{
+  const v=parseFloat(document.getElementById('prod-amt').value.replace(',','.'));
+  if(!(v>0)){alert('Scrivi la spesa totale, es. 10');return}
+  db.products.expenses.push({amount:+v.toFixed(2),note:document.getElementById('prod-note').value.trim(),date:new Date().toISOString()});
+  save();render();
+};
 function add(i,amount){db.people[i].payments.push({amount:+amount.toFixed(2),date:new Date().toISOString()});save();render()}
 document.getElementById('start').onchange=e=>{if(e.target.value){db.start=e.target.value;save();render()}};
 document.getElementById('backup').onclick=()=>{
