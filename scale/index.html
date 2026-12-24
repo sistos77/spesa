@@ -24,15 +24,22 @@ h1{color:#ccff00;text-shadow:0 0 14px rgba(204,255,0,.55);font-size:28px;margin:
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .tools button{flex:1;padding:15px 6px;font-size:16px;font-weight:700;border-radius:14px;border:1px solid #33475e;background:#151d27;color:#e5eef7}
 label{font-size:14px;color:#9fb3c8;display:block;margin-bottom:6px}
-input[type=date]{width:100%;padding:14px;font-size:18px;border-radius:12px;border:1px solid #33475e;background:#0e1620;color:#fff}
+input[type=date]{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;-webkit-appearance:none;appearance:none;padding:12px 10px;font-size:17px;border-radius:12px;border:1px solid #33475e;background:#0e1620;color:#fff}
 .total{font-size:19px;font-weight:800;text-align:center;padding:14px;background:#10160a;border:1px solid #ccff00;color:#eaffb0;box-shadow:0 0 16px rgba(204,255,0,.25);border-radius:16px;margin-bottom:14px}
 #receipts{display:none}
-#receipts.show{display:block;position:fixed;inset:0;overflow:auto;background:#fff;color:#000;padding:16px;z-index:50}
+#receipts.show{display:block;position:fixed;inset:0;overflow:auto;background:#333;color:#000;padding:10px 6px 30px;z-index:50}
+.sheet{background:#fff;width:min(98vw,600px);margin:0 auto;aspect-ratio:210/297;display:flex;flex-direction:column;padding:2.5%;box-sizing:border-box;box-shadow:0 4px 24px rgba(0,0,0,.6)}
+.sheet .receipt{flex:1 1 0;min-height:0;overflow:hidden;margin:0!important;padding:8px 12px!important}
+.sheet .receipt h2{font-size:15px!important}
+.sheet .receipt p{font-size:11.5px!important;line-height:1.3;margin:1px 0!important}
+.sheet .receipt .tot{font-size:13px!important}
+.wa-list{width:min(98vw,600px);margin:12px auto 0;display:flex;flex-direction:column;gap:8px}
+.wa-list button{padding:15px;font-size:17px;font-weight:800;border:0;border-radius:12px;background:#25d366;color:#063}
 #receipts .receipt{border:2px dashed #666;border-radius:10px;padding:14px 18px;margin:0 0 12px;font-family:Georgia,serif;color:#000;background:#fff}
 #receipts .receipt h2{margin:0 0 4px;font-size:20px}
 #receipts .receipt p{margin:3px 0;font-size:15px}
 #receipts .receipt .tot{font-size:19px;font-weight:bold}
-.rec-bar{display:flex;gap:8px;margin-bottom:14px}
+.rec-bar{display:flex;gap:8px;margin:0 auto 12px;width:min(98vw,600px)}
 .rec-bar button{flex:1;padding:16px;font-size:18px;font-weight:800;border-radius:14px;border:0;background:#ccff00;color:#111}
 .rec-bar .close{background:#222;color:#fff}
 @page{size:A4 portrait;margin:8mm}
@@ -41,6 +48,8 @@ input[type=date]{width:100%;padding:14px;font-size:18px;border-radius:12px;borde
  body>*{display:none!important}
  .rec-bar,.wa{display:none!important}
  #receipts{display:block!important;position:static;overflow:visible;padding:0}
+ .sheet{width:auto;aspect-ratio:auto;display:block;padding:0;box-shadow:none}
+ .wa-list{display:none!important}
  .receipt{border:2px dashed #666;border-radius:8px;padding:10px 16px;margin:0;height:calc((297mm - 16mm) / 5);box-sizing:border-box;page-break-inside:avoid;overflow:hidden;font-family:Georgia,serif;color:#000}
  .receipt h2{margin:0 0 3px;font-size:19px}
  .receipt p{margin:2px 0;font-size:14px;line-height:1.35}
@@ -67,7 +76,7 @@ input[type=date]{width:100%;padding:14px;font-size:18px;border-radius:12px;borde
 <label>Per chi</label><select id="rec-who" style="width:100%;padding:14px;font-size:18px;border-radius:12px;border:1px solid #334155;background:#0e1620;color:#e5edf5;margin-bottom:10px"><option value="">Tutti e 5</option></select>
 <label>Dal</label><input type="date" id="rec-from">
 <label style="margin-top:10px">Al</label><input type="date" id="rec-to">
-<div class="quick"><button id="rec-print" style="background:#ccff00;color:#111;box-shadow:0 0 14px rgba(204,255,0,.5)">🖨️ Crea foglio ricevute e stampa</button></div>
+<div class="quick"><button id="rec-print" style="background:#ccff00;color:#111;box-shadow:0 0 14px rgba(204,255,0,.5)">👀 Anteprima foglio A4 / stampa</button></div>
 </div>
 <div class="tools">
 <button id="backup">💾 Backup</button>
@@ -195,7 +204,7 @@ document.getElementById('rec-print').onclick=()=>{
   const weds=wednesdays();
   const inPeriod=x=>{const d=x.date.slice(0,10);return d>=from&&d<=to};
   const before=x=>x.date.slice(0,10)<from;
-  let html='';window._recTexts=[];
+  let html='';let waBtns='';window._recTexts=[];
   const who=document.getElementById('rec-who').value;
   const list=who===''?db.people:[db.people[+who]];
   list.forEach(p=>{
@@ -221,12 +230,12 @@ document.getElementById('rec-print').onclick=()=>{
       <p>Coperto in tutto fino a: <b>${coveredTotal>0?fmtDate(weds[coveredTotal-1]):'nessun mercoledì'}</b></p>
       ${prodTotal>0?`<p>🧴 Prodotti scale ricevuti nel periodo: <b>${fmt(prodTotal)}</b> (${prodPays.map(x=>new Date(x.date).toLocaleDateString('it-IT')+' '+fmt(x.amount)).join(' · ')})</p>`:''}
       <p style="margin-top:10px">Ricevuto da Michele Sestito — data ${new Date().toLocaleDateString('it-IT')} — firma ____________________</p>
-      <button class="wa" onclick="sendWa(${window._recTexts.length})" style="margin-top:10px;padding:14px 18px;font-size:17px;font-weight:800;border:0;border-radius:12px;background:#25d366;color:#063">💬 Manda a ${p.name} su WhatsApp</button>
     </div>`;
+    waBtns+=`<button onclick="sendWa(${window._recTexts.length})">💬 Manda a ${p.name} su WhatsApp</button>`;
     window._recTexts.push(`🧹 Ricevuta pulizia scale — ${p.name}\nPeriodo: ${new Date(from+'T12:00').toLocaleDateString('it-IT')} – ${new Date(to+'T12:00').toLocaleDateString('it-IT')}\n${periodPays.length?periodPays.map(x=>'• '+new Date(x.date).toLocaleDateString('it-IT')+' — ricevuti '+fmt(x.amount)).join('\n'):'• Nessun pagamento scale nel periodo'}\nTotale scale ricevuto nel periodo: ${fmt(paidPeriod)}\n${cover}\nCoperto in tutto fino a: ${coveredTotal>0?fmtDate(weds[coveredTotal-1]):'nessun mercoledì'}${prodTotal>0?'\n🧴 Prodotti scale ricevuti nel periodo: '+fmt(prodTotal):''}\nRicevuto da Michele Sestito — ${new Date().toLocaleDateString('it-IT')}`);
   });
   const box=document.getElementById('receipts');
-  box.innerHTML='<div class="rec-bar"><button onclick="window.print()">🖨️ Stampa / salva PDF</button><button class="close" onclick="document.getElementById(\'receipts\').classList.remove(\'show\')">✕ Chiudi</button></div>'+html;
+  box.innerHTML='<div class="rec-bar"><button onclick="window.print()">🖨️ Stampa / salva PDF</button><button class="close" onclick="document.getElementById(\'receipts\').classList.remove(\'show\')">✕ Chiudi</button></div><div class="sheet">'+html+'</div><div class="wa-list">'+waBtns+'</div>';
   box.classList.add('show');box.scrollTop=0;
 };
 render();
