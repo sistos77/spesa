@@ -1,0 +1,110 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14"><title>Scale Condominio</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0b0f14;color:#f2f5f7;font-family:-apple-system,system-ui,sans-serif;padding:16px 14px 40px}
+h1{font-size:28px;margin:4px 0 2px}.sub{color:#9fb3c8;margin:0 0 16px;font-size:15px}
+.card{background:#151d27;border:1px solid #263446;border-radius:18px;padding:16px;margin-bottom:14px}
+.name{font-size:24px;font-weight:800;background:none;border:0;color:#fff;padding:0;text-align:left}
+.edit{color:#7dd3fc;font-size:14px;margin-left:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.pill{flex:1;min-width:100px;background:#0e1620;border-radius:12px;padding:10px;text-align:center}
+.pill b{display:block;font-size:20px}.pill span{font-size:12px;color:#9fb3c8;text-transform:uppercase;letter-spacing:.5px}
+.ok{color:#4ade80}.bad{color:#f87171}.warn{color:#facc15}
+.status{margin-top:12px;font-size:18px;font-weight:700;line-height:1.4}
+.quick{display:flex;gap:8px;margin-top:14px}
+.quick button{flex:1;padding:16px 0;font-size:19px;font-weight:800;border:0;border-radius:14px;background:#164e2e;color:#bbf7d0}
+.quick button:active{transform:scale(.96)}
+.custom{display:flex;gap:8px;margin-top:8px}
+.custom input{flex:1;min-width:0;padding:15px;font-size:19px;border-radius:14px;border:1px solid #33475e;background:#0e1620;color:#fff}
+.custom button{padding:15px 20px;font-size:18px;font-weight:800;border:0;border-radius:14px;background:#facc15;color:#111}
+.hist{margin-top:12px;font-size:15px;color:#c7d5e4}
+.hist div{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-top:1px solid #223145}
+.hist button{background:#3b1d24;color:#fca5a5;border:0;border-radius:9px;padding:7px 12px;font-size:15px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.tools button{flex:1;padding:15px 6px;font-size:16px;font-weight:700;border-radius:14px;border:1px solid #33475e;background:#151d27;color:#e5eef7}
+label{font-size:14px;color:#9fb3c8;display:block;margin-bottom:6px}
+input[type=date]{width:100%;padding:14px;font-size:18px;border-radius:12px;border:1px solid #33475e;background:#0e1620;color:#fff}
+.total{font-size:19px;font-weight:800;text-align:center;padding:14px;background:#12261a;border:1px solid #1f4d33;border-radius:16px;margin-bottom:14px}
+</style></head><body>
+<h1>🧹 Scale Condominio</h1>
+<p class="sub">3 € a testa per ogni mercoledì. Tocca un importo quando ti pagano: l'app segna da sola fino a dove è coperto ognuno, anche con pagamenti parziali o in più.</p>
+<div class="card"><label>Primo mercoledì da cui partire (puoi cambiarlo)</label><input type="date" id="start"></div>
+<div class="total" id="total"></div>
+<div id="list"></div>
+<div class="tools">
+<button id="backup">💾 Backup</button>
+<button id="restore">📂 Ripristina</button>
+<input type="file" id="file" accept=".json,application/json" hidden>
+</div>
+<script>
+const KEY='scale-condominio-v1', PRICE=3;
+let db=JSON.parse(localStorage.getItem(KEY)||'null');
+if(!db){ // primo mercoledì del mese corrente
+  const now=new Date(); let d=new Date(now.getFullYear(),now.getMonth(),1);
+  while(d.getDay()!==3)d.setDate(d.getDate()+1);
+  db={start:d.toISOString().slice(0,10),people:['Michele','Condomino 2','Condomino 3','Condomino 4','Condomino 5'].map(n=>({name:n,payments:[]}))};
+  save();
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(db))}
+const fmt=n=>n.toLocaleString('it-IT',{style:'currency',currency:'EUR'});
+const fmtDate=d=>d.toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+function wednesdays(){ // tutti i mercoledì dalla partenza, +2 anni
+  const out=[]; let d=new Date(db.start+'T12:00:00');
+  while(d.getDay()!==3)d.setDate(d.getDate()+1);
+  for(let i=0;i<160;i++){out.push(new Date(d));d.setDate(d.getDate()+7)}
+  return out;
+}
+function render(){
+  document.getElementById('start').value=db.start;
+  const weds=wednesdays(), today=new Date(); today.setHours(23,59,59);
+  const elapsed=weds.filter(d=>d<=today).length; // mercoledì già passati (oggi incluso)
+  const due=elapsed*PRICE;
+  let collected=0;
+  const list=document.getElementById('list'); list.innerHTML='';
+  db.people.forEach((p,i)=>{
+    const paid=p.payments.reduce((s,x)=>s+x.amount,0); collected+=paid;
+    const covered=Math.floor(paid/PRICE), rest=+(paid-covered*PRICE).toFixed(2);
+    const balance=+(paid-due).toFixed(2);
+    const lastCovered=covered>0?weds[covered-1]:null;
+    const next=weds[covered];
+    let status,cls;
+    if(balance>=0){status=`✅ In pari${balance>0?' e in anticipo di '+fmt(balance):''}. Coperto fino a ${lastCovered?fmtDate(lastCovered):'—'}.`;cls='ok'}
+    else{status=`🔴 Deve ancora ${fmt(-balance)}. Coperto fino a ${lastCovered?fmtDate(lastCovered):'nessun mercoledì'}.`;cls='bad'}
+    if(rest>0)status+=` <span class="warn">Ha già ${fmt(rest)} verso il prossimo mercoledì (${fmtDate(next)}), mancano ${fmt(PRICE-rest)}.</span>`;
+    else if(balance>=0)status+=` Prossimo da pagare: ${fmtDate(next)}.`;
+    const card=document.createElement('div');card.className='card';
+    card.innerHTML=`
+      <button class="name">${p.name}<span class="edit">✏️ nome</span></button>
+      <div class="row">
+        <div class="pill"><b>${fmt(paid)}</b><span>pagati in tutto</span></div>
+        <div class="pill"><b>${covered}</b><span>mercoledì coperti</span></div>
+        <div class="pill"><b class="${balance>=0?'ok':'bad'}">${balance>=0?'+':''}${fmt(balance)}</b><span>saldo a oggi</span></div>
+      </div>
+      <div class="status ${cls}">${status}</div>
+      <div class="quick">${[3,6,12,15].map(a=>`<button data-amt="${a}">+${a} €</button>`).join('')}</div>
+      <div class="custom"><input inputmode="decimal" placeholder="Altro importo, es. 2 o 4,50"><button>Registra</button></div>
+      <div class="hist">${p.payments.slice().reverse().map((x,j)=>`<div><span>${new Date(x.date).toLocaleDateString('it-IT')} — ${fmt(x.amount)}</span><button data-del="${p.payments.length-1-j}">✕</button></div>`).join('')||'<div>Nessun pagamento registrato</div>'}</div>`;
+    card.querySelector('.name').onclick=()=>{const n=prompt('Nome del condomino:',p.name);if(n&&n.trim()){p.name=n.trim();save();render()}};
+    card.querySelectorAll('.quick button').forEach(b=>b.onclick=()=>add(i,+b.dataset.amt));
+    const inp=card.querySelector('.custom input');
+    card.querySelector('.custom button').onclick=()=>{const v=parseFloat(inp.value.replace(',','.'));if(v>0)add(i,v);else alert('Scrivi un importo valido, es. 2 oppure 4,50')};
+    card.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const x=p.payments[+b.dataset.del];if(confirm(`Cancello il pagamento di ${fmt(x.amount)} di ${p.name}?`)){p.payments.splice(+b.dataset.del,1);save();render()}});
+    list.appendChild(card);
+  });
+  document.getElementById('total').textContent=`💰 Raccolti in tutto: ${fmt(collected)} · Dovuti a oggi: ${fmt(due*db.people.length)} (${elapsed} mercoledì × ${db.people.length} persone)`;
+}
+function add(i,amount){db.people[i].payments.push({amount:+amount.toFixed(2),date:new Date().toISOString()});save();render()}
+document.getElementById('start').onchange=e=>{if(e.target.value){db.start=e.target.value;save();render()}};
+document.getElementById('backup').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));
+  a.download='backup-scale-condominio.json';a.click();
+};
+document.getElementById('restore').onclick=()=>document.getElementById('file').click();
+document.getElementById('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  f.text().then(t=>{const d=JSON.parse(t);if(d&&d.people){db=d;save();render();alert('Backup ripristinato ✅')}else alert('File non valido')}).catch(()=>alert('File non valido'));
+};
+render();
+</script></body></html>
