@@ -182,7 +182,7 @@ document.getElementById('file').onchange=e=>{
   const now=new Date();
   const first=new Date(now.getFullYear(),now.getMonth(),1);
   const last=new Date(now.getFullYear(),now.getMonth()+1,0);
-  const iso=d=>d.toISOString().slice(0,10);
+  const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   document.getElementById('rec-from').value=iso(first);
   document.getElementById('rec-to').value=iso(last);
 })();
