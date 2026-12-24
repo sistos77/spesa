@@ -27,10 +27,19 @@ label{font-size:14px;color:#9fb3c8;display:block;margin-bottom:6px}
 input[type=date]{width:100%;padding:14px;font-size:18px;border-radius:12px;border:1px solid #33475e;background:#0e1620;color:#fff}
 .total{font-size:19px;font-weight:800;text-align:center;padding:14px;background:#10160a;border:1px solid #ccff00;color:#eaffb0;box-shadow:0 0 16px rgba(204,255,0,.25);border-radius:16px;margin-bottom:14px}
 #receipts{display:none}
+#receipts.show{display:block;position:fixed;inset:0;overflow:auto;background:#fff;color:#000;padding:16px;z-index:50}
+#receipts .receipt{border:2px dashed #666;border-radius:10px;padding:14px 18px;margin:0 0 12px;font-family:Georgia,serif;color:#000;background:#fff}
+#receipts .receipt h2{margin:0 0 4px;font-size:20px}
+#receipts .receipt p{margin:3px 0;font-size:15px}
+#receipts .receipt .tot{font-size:19px;font-weight:bold}
+.rec-bar{display:flex;gap:8px;margin-bottom:14px}
+.rec-bar button{flex:1;padding:16px;font-size:18px;font-weight:800;border-radius:14px;border:0;background:#ccff00;color:#111}
+.rec-bar .close{background:#222;color:#fff}
 @media print{
  body{background:#fff;color:#000;padding:0}
  body>*{display:none!important}
- #receipts{display:block!important}
+ .rec-bar{display:none!important}
+ #receipts{display:block!important;position:static;overflow:visible;padding:0}
  .receipt{border:2px dashed #666;border-radius:10px;padding:14px 18px;margin:0 0 12px;page-break-inside:avoid;font-family:Georgia,serif;color:#000}
  .receipt h2{margin:0 0 4px;font-size:20px}
  .receipt p{margin:3px 0;font-size:15px}
@@ -207,8 +216,9 @@ document.getElementById('rec-print').onclick=()=>{
       <p style="margin-top:10px">Ricevuto da Michele Sestito — data ${new Date().toLocaleDateString('it-IT')} — firma ____________________</p>
     </div>`;
   });
-  document.getElementById('receipts').innerHTML=html;
-  setTimeout(()=>window.print(),100);
+  const box=document.getElementById('receipts');
+  box.innerHTML='<div class="rec-bar"><button onclick="window.print()">🖨️ Stampa / salva PDF</button><button class="close" onclick="document.getElementById(\'receipts\').classList.remove(\'show\')">✕ Chiudi</button></div>'+html;
+  box.classList.add('show');box.scrollTop=0;
 };
 render();
 </script><div id="receipts"></div></body></html>
