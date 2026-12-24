@@ -83,6 +83,7 @@ input[type=date]{display:block;width:100%;max-width:100%;min-width:0;box-sizing:
 <label style="margin-top:12px">✍️ La tua firma sulle ricevute</label>
 <img id="sig-preview" style="display:none;width:100%;max-height:90px;object-fit:contain;background:#fff;border-radius:12px;margin-bottom:8px">
 <div class="quick"><button id="sig-open">✍️ Firma a tutto schermo</button><button id="sig-clear" style="border-color:#f87171;color:#f87171;background:#1a0d0d;box-shadow:none">Cancella</button></div>
+<div class="quick"><button id="sig-rotate">↻ Raddrizza la firma salvata (se sul foglio viene girata)</button></div>
 <div id="sig-full" style="display:none;position:fixed;inset:0;background:#fff;z-index:99;flex-direction:column">
 <div style="padding:12px 16px;color:#111;font-size:17px;font-weight:700;text-align:center">📱 Gira il telefono in orizzontale e firma col dito</div>
 <canvas id="sig-big" style="flex:1;width:100%;touch-action:none"></canvas>
@@ -241,8 +242,24 @@ document.getElementById('file').onchange=e=>{
     const pad=24;minX=Math.max(0,minX-pad);minY=Math.max(0,minY-pad);maxX=Math.min(c.width,maxX+pad);maxY=Math.min(c.height,maxY+pad);
     const t=document.createElement('canvas');t.width=maxX-minX;t.height=maxY-minY;const tx=t.getContext('2d');
     tx.fillStyle='#fff';tx.fillRect(0,0,t.width,t.height);tx.drawImage(c,minX,minY,t.width,t.height,0,0,t.width,t.height);
-    localStorage.setItem('scale-firma',t.toDataURL('image/png'));showPrev();close();
+    let out=t;
+    if(window.innerHeight>window.innerWidth){ // firmato col telefono girato ma pagina verticale: raddrizza 90° in senso orario
+      out=document.createElement('canvas');out.width=t.height;out.height=t.width;const ox=out.getContext('2d');
+      ox.fillStyle='#fff';ox.fillRect(0,0,out.width,out.height);
+      ox.translate(out.width,0);ox.rotate(Math.PI/2);ox.drawImage(t,0,0);
+    }
+    localStorage.setItem('scale-firma',out.toDataURL('image/png'));showPrev();close();
     alert('Firma salvata per sempre ✅ Compare da sola su ogni ricevuta.');
+  };
+  document.getElementById('sig-rotate').onclick=()=>{
+    const v=localStorage.getItem('scale-firma');if(!v){alert('Non c\'è nessuna firma salvata');return}
+    const im=new Image();im.onload=()=>{
+      const t=document.createElement('canvas');t.width=im.height;t.height=im.width;const tx=t.getContext('2d');
+      tx.fillStyle='#fff';tx.fillRect(0,0,t.width,t.height);
+      tx.translate(t.width,0);tx.rotate(Math.PI/2);tx.drawImage(im,0,0);
+      localStorage.setItem('scale-firma',t.toDataURL('image/png'));showPrev();
+      alert('Firma raddrizzata ✅ Controlla l\'anteprima qui sopra e sulle ricevute. Se ora è girata dall\'altra parte, tocca ancora Raddrizza.');
+    };im.src=v;
   };
   document.getElementById('sig-clear').onclick=()=>{if(confirm('Cancello la firma salvata?')){localStorage.removeItem('scale-firma');showPrev()}};
 })();
