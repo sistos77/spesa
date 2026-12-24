@@ -34,6 +34,7 @@ input[type=date]{display:block;width:100%;max-width:100%;min-width:0;box-sizing:
 .sheet .receipt h2{font-size:3.3cqw!important}
 .sheet .receipt p{font-size:2.35cqw!important;line-height:1.25;margin:0!important}
 .sheet .receipt .tot{font-size:2.85cqw!important}
+.sigimg{height:4.8cqw;vertical-align:middle}.sheet.single .sigimg{height:46px}
 .sheet.single{aspect-ratio:auto;padding:10px}.sheet.single .receipt{flex:none;padding:16px!important}.sheet.single .receipt h2{font-size:19px!important}.sheet.single .receipt p{font-size:15px!important;line-height:1.4}.sheet.single .receipt .tot{font-size:17px!important}
 .wa-list{width:min(98vw,600px);margin:12px auto 0;display:flex;flex-direction:column;gap:8px}
 .wa-list button{padding:15px;font-size:17px;font-weight:800;border:0;border-radius:12px;background:#25d366;color:#063}
@@ -51,7 +52,7 @@ input[type=date]{display:block;width:100%;max-width:100%;min-width:0;box-sizing:
  .rec-bar,.wa{display:none!important}
  #receipts{display:block!important;position:static;overflow:visible;padding:0}
  .sheet{width:auto;aspect-ratio:auto;display:block;padding:0;box-shadow:none}
- .sheet .receipt{padding:7px 14px!important}.sheet .receipt h2{font-size:16px!important}.sheet .receipt p{font-size:12px!important;line-height:1.25}.sheet .receipt .tot{font-size:14px!important}
+ .sheet .receipt{padding:7px 14px!important}.sheet .receipt h2{font-size:16px!important}.sheet .receipt p{font-size:12px!important;line-height:1.25}.sheet .receipt .tot{font-size:14px!important}.sigimg{height:30px!important}
  .wa-list{display:none!important}
  .receipt{border:2px dashed #666;border-radius:8px;padding:7px 14px;margin:0;height:calc((297mm - 16mm) / 5);box-sizing:border-box;page-break-inside:avoid;overflow:hidden;font-family:Georgia,serif;color:#000}
  .receipt h2{margin:0 0 2px;font-size:16px}
@@ -79,6 +80,9 @@ input[type=date]{display:block;width:100%;max-width:100%;min-width:0;box-sizing:
 <label>Per chi</label><select id="rec-who" style="width:100%;padding:14px;font-size:18px;border-radius:12px;border:1px solid #334155;background:#0e1620;color:#e5edf5;margin-bottom:10px"><option value="">Tutti e 5</option></select>
 <label>Dal</label><input type="date" id="rec-from">
 <label style="margin-top:10px">Al</label><input type="date" id="rec-to">
+<label style="margin-top:12px">✍️ La tua firma (disegnala col dito, finisce da sola sulle ricevute)</label>
+<canvas id="sig-pad" width="640" height="190" style="width:100%;background:#fff;border-radius:12px;touch-action:none"></canvas>
+<div class="quick"><button id="sig-save">💾 Salva firma</button><button id="sig-clear" style="border-color:#f87171;color:#f87171;background:#1a0d0d;box-shadow:none">Cancella</button></div>
 <div class="quick"><button id="rec-print" style="background:#ccff00;color:#111;box-shadow:0 0 14px rgba(204,255,0,.5)">👀 Anteprima foglio A4 / stampa</button></div>
 </div>
 <div class="tools">
@@ -101,6 +105,15 @@ db.people.forEach(x=>{if(!x.productPayments)x.productPayments=[]});
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
 const fmt=n=>n.toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const fmtDate=d=>d.toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+function fmtCover(dates){
+  const groups=[];
+  dates.forEach(d=>{const k=d.getMonth()+'-'+d.getFullYear();const g=groups[groups.length-1];
+    if(g&&g.k===k)g.days.push(d.getDate());else groups.push({k,days:[d.getDate()],d})});
+  return groups.map(g=>{
+    const days=g.days.length>1?g.days.slice(0,-1).join(', ')+' e '+g.days[g.days.length-1]:''+g.days[0];
+    return days+' '+g.d.toLocaleDateString('it-IT',{month:'long',year:'numeric'});
+  }).join(' · ');
+}
 function wednesdays(){ // tutti i mercoledì dalla partenza, +2 anni
   const out=[]; let d=new Date(db.start+'T12:00:00');
   while(d.getDay()!==3)d.setDate(d.getDate()+1);
@@ -186,6 +199,25 @@ document.getElementById('file').onchange=e=>{
   f.text().then(t=>{const d=JSON.parse(t);if(d&&d.people){db=d;save();render();alert('Backup ripristinato ✅')}else alert('File non valido')}).catch(()=>alert('File non valido'));
 };
 
+// Firma disegnata
+(function(){
+  const c=document.getElementById('sig-pad'),x=c.getContext('2d');
+  x.lineWidth=4;x.lineCap='round';x.strokeStyle='#111';
+  const saved=localStorage.getItem('scale-firma');
+  if(saved){const im=new Image();im.onload=()=>x.drawImage(im,0,0,c.width,c.height);im.src=saved}
+  let drawing=false,last=null;
+  const pos=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+  c.addEventListener('pointerdown',e=>{drawing=true;last=pos(e);c.setPointerCapture(e.pointerId)});
+  c.addEventListener('pointermove',e=>{if(!drawing)return;const p=pos(e);x.beginPath();x.moveTo(last[0],last[1]);x.lineTo(p[0],p[1]);x.stroke();last=p});
+  c.addEventListener('pointerup',()=>drawing=false);
+  document.getElementById('sig-save').onclick=()=>{
+    // ritaglia trasparente -> salva su fondo bianco
+    const t=document.createElement('canvas');t.width=c.width;t.height=c.height;const tx=t.getContext('2d');
+    tx.fillStyle='#fff';tx.fillRect(0,0,t.width,t.height);tx.drawImage(c,0,0);
+    localStorage.setItem('scale-firma',t.toDataURL('image/png'));alert('Firma salvata ✅ Da ora compare sulle ricevute.');
+  };
+  document.getElementById('sig-clear').onclick=()=>{if(confirm('Cancello la firma salvata?')){x.clearRect(0,0,c.width,c.height);localStorage.removeItem('scale-firma')}};
+})();
 // Ricevute
 (function(){
   const now=new Date();
@@ -203,12 +235,15 @@ window.sendImg=async()=>{
   const x=c.getContext('2d');x.font='30px Georgia';
   const wrap=t=>{const words=t.split(' ');const lines=[];let cur='';for(const w of words){if(x.measureText(cur+' '+w).width>840&&cur){lines.push(cur);cur=w}else cur=cur?cur+' '+w:w}if(cur)lines.push(cur);return lines};
   const body=d.lines.flatMap(wrap);
-  c.height=150+body.length*42+70;
+  c.height=150+body.length*42+110;
   x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
   x.strokeStyle='#666';x.lineWidth=4;x.setLineDash([14,10]);x.strokeRect(18,18,c.width-36,c.height-36);x.setLineDash([]);
   x.fillStyle='#000';x.font='bold 38px Georgia';x.fillText('🧹 Ricevuta pulizia scale',48,82);
   x.font='bold 34px Georgia';x.fillText(d.name,48,130);
   x.font='30px Georgia';body.forEach((l,i)=>x.fillText(l,48,190+i*42));
+  const sig=localStorage.getItem('scale-firma');
+  x.fillText('Firma',48,190+body.length*42+10);
+  if(sig){await new Promise(r=>{const im=new Image();im.onload=()=>{x.drawImage(im,150,190+body.length*42-55,300,89);r()};im.onerror=r;im.src=sig})}
   c.toBlob(async b=>{
     const f=new File([b],'ricevuta-'+d.name.toLowerCase()+'.png',{type:'image/png'});
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Ricevuta pulizia scale — '+d.name});return}catch(e){if(e.name==='AbortError')return}}
@@ -235,7 +270,7 @@ document.getElementById('rec-print').onclick=()=>{
     const prodPays=(p.productPayments||[]).filter(inPeriod);
     const prodTotal=prodPays.reduce((s,x)=>s+x.amount,0);
     let cover='';
-    if(coveredTotal>coveredBefore)cover=`Copre i mercoledì: ${weds.slice(coveredBefore,coveredTotal).map(fmtDate).join(' · ')}.`;
+    if(coveredTotal>coveredBefore)cover=`Copre i mercoledì ${fmtCover(weds.slice(coveredBefore,coveredTotal))}.`;
     else if(paidPeriod>0)cover='Versamento parziale: non copre ancora un mercoledì intero.';
     else cover='Nessun versamento scale in questo periodo.';
     if(rest>0)cover+=` Restano ${fmt(rest)} già versati verso il mercoledì ${fmtDate(weds[coveredTotal])} (mancano ${fmt(PRICE-rest)}).`;
@@ -245,9 +280,9 @@ document.getElementById('rec-print').onclick=()=>{
       <p class="tot">Totale ricevuto: ${fmt(paidPeriod)}${prodTotal>0?' · 🧴 prodotti '+fmt(prodTotal):''}</p>
       <p>${cover}</p>
       <p>Coperto in tutto fino a: <b>${coveredTotal>0?fmtDate(weds[coveredTotal-1]):'nessun mercoledì'}</b></p>
-      <p>Michele Sestito, ${new Date().toLocaleDateString('it-IT')} — firma ____________</p>
+      <p>Firma ${localStorage.getItem('scale-firma')?`<img class="sigimg" src="${localStorage.getItem('scale-firma')}">`:'____________'}</p>
     </div>`;
-    window._recData.push({name:p.name,lines:[`Periodo: ${new Date(from+'T12:00').toLocaleDateString('it-IT')} – ${new Date(to+'T12:00').toLocaleDateString('it-IT')}`,...(periodPays.length?periodPays.map(x=>'• '+new Date(x.date).toLocaleDateString('it-IT')+' — ricevuti '+fmt(x.amount)):['• Nessun pagamento scale nel periodo']),`Totale scale ricevuto: ${fmt(paidPeriod)}`,cover,`Coperto in tutto fino a: ${coveredTotal>0?fmtDate(weds[coveredTotal-1]):'nessun mercoledì'}`,...(prodTotal>0?['🧴 Prodotti ricevuti nel periodo: '+fmt(prodTotal)]:[]),`Ricevuto da Michele Sestito — ${new Date().toLocaleDateString('it-IT')}`]});
+    window._recData.push({name:p.name,lines:[`Periodo: ${new Date(from+'T12:00').toLocaleDateString('it-IT')} – ${new Date(to+'T12:00').toLocaleDateString('it-IT')}`,...(periodPays.length?periodPays.map(x=>'• '+new Date(x.date).toLocaleDateString('it-IT')+' — ricevuti '+fmt(x.amount)):['• Nessun pagamento scale nel periodo']),`Totale scale ricevuto: ${fmt(paidPeriod)}`,cover,`Coperto in tutto fino a: ${coveredTotal>0?fmtDate(weds[coveredTotal-1]):'nessun mercoledì'}`,...(prodTotal>0?['🧴 Prodotti ricevuti nel periodo: '+fmt(prodTotal)]:[]),`Data: ${new Date().toLocaleDateString('it-IT')}`]});
     window._recTexts.push(`🧹 Ricevuta pulizia scale — ${p.name}\nPeriodo: ${new Date(from+'T12:00').toLocaleDateString('it-IT')} – ${new Date(to+'T12:00').toLocaleDateString('it-IT')}\n${periodPays.length?periodPays.map(x=>'• '+new Date(x.date).toLocaleDateString('it-IT')+' — ricevuti '+fmt(x.amount)).join('\n'):'• Nessun pagamento scale nel periodo'}\nTotale scale ricevuto nel periodo: ${fmt(paidPeriod)}\n${cover}\nCoperto in tutto fino a: ${coveredTotal>0?fmtDate(weds[coveredTotal-1]):'nessun mercoledì'}${prodTotal>0?'\n🧴 Prodotti scale ricevuti nel periodo: '+fmt(prodTotal):''}\nRicevuto da Michele Sestito — ${new Date().toLocaleDateString('it-IT')}`);
   });
   const box=document.getElementById('receipts');
