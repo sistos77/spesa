@@ -287,8 +287,8 @@ window.sendImg=async()=>{
   x.font='bold 34px Georgia';x.fillText(d.name,48,130);
   x.font='30px Georgia';body.forEach((l,i)=>x.fillText(l,48,190+i*42));
   const sig=localStorage.getItem('scale-firma');
-  x.textAlign='center';x.fillText('Firma',sig?600:720,190+body.length*42+16);x.textAlign='left';
-  if(sig){await new Promise(r=>{const im=new Image();im.onload=()=>{x.drawImage(im,545,190+body.length*42-62,370,111);r()};im.onerror=r;im.src=sig})}
+  x.textAlign='center';x.fillText('Firma',sig?600:720,190+body.length*42-26);x.textAlign='left';
+  if(sig){await new Promise(r=>{const im=new Image();im.onload=()=>{x.drawImage(im,545,190+body.length*42-104,370,111);r()};im.onerror=r;im.src=sig})}
   c.toBlob(async b=>{
     const f=new File([b],'ricevuta-'+d.name.toLowerCase()+'.png',{type:'image/png'});
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Ricevuta pulizia scale — '+d.name});return}catch(e){if(e.name==='AbortError')return}}
@@ -332,8 +332,8 @@ document.getElementById('rec-print').onclick=()=>{
       <p>Periodo ${new Date(from+'T12:00').toLocaleDateString('it-IT')} – ${new Date(to+'T12:00').toLocaleDateString('it-IT')}: ${periodPays.length?periodPays.map(x=>new Date(x.date).toLocaleDateString('it-IT')+' '+fmt(x.amount)).join(' · '):'nessun pagamento'}</p>
       <p class="tot">Totale ricevuto: ${fmt(paidPeriod)}${prodTotal>0?' · 🧴 prodotti '+fmt(prodTotal):''}</p>
       <p>${cover}</p>
-      <p>Coperto in tutto fino a: <b>${coveredTotal>0?fmtDate(weds[coveredTotal-1]):'nessun mercoledì'}</b></p>
       <p style="display:flex;align-items:center"><span style="flex:1"></span><span style="flex:1;text-align:center">Firma ${localStorage.getItem('scale-firma')?`<img class="sigimg" src="${localStorage.getItem('scale-firma')}">`:'____________'}</span></p>
+      <p>Coperto in tutto fino a: <b>${coveredTotal>0?fmtDate(weds[coveredTotal-1]):'nessun mercoledì'}</b></p>
     </div>`;
     window._recData.push({name:p.name,lines:[`Periodo: ${new Date(from+'T12:00').toLocaleDateString('it-IT')} – ${new Date(to+'T12:00').toLocaleDateString('it-IT')}`,...(periodPays.length?periodPays.map(x=>'• '+new Date(x.date).toLocaleDateString('it-IT')+' — ricevuti '+fmt(x.amount)):['• Nessun pagamento scale nel periodo']),`Totale scale ricevuto: ${fmt(paidPeriod)}`,cover,`Coperto in tutto fino a: ${coveredTotal>0?fmtDate(weds[coveredTotal-1]):'nessun mercoledì'}`,...(prodTotal>0?['🧴 Prodotti ricevuti nel periodo: '+fmt(prodTotal)]:[]),`Data: ${new Date().toLocaleDateString('it-IT')}`]});
     window._recTexts.push(`🧹 Ricevuta pulizia scale — ${p.name}\nPeriodo: ${new Date(from+'T12:00').toLocaleDateString('it-IT')} – ${new Date(to+'T12:00').toLocaleDateString('it-IT')}\n${periodPays.length?periodPays.map(x=>'• '+new Date(x.date).toLocaleDateString('it-IT')+' — ricevuti '+fmt(x.amount)).join('\n'):'• Nessun pagamento scale nel periodo'}\nTotale scale ricevuto nel periodo: ${fmt(paidPeriod)}\n${cover}\nCoperto in tutto fino a: ${coveredTotal>0?fmtDate(weds[coveredTotal-1]):'nessun mercoledì'}${prodTotal>0?'\n🧴 Prodotti scale ricevuti nel periodo: '+fmt(prodTotal):''}\nRicevuto da Michele Sestito — ${new Date().toLocaleDateString('it-IT')}`);
